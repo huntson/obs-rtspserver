@@ -143,7 +143,10 @@ bool H264Source::HandleFrame(const MediaChannelId channelId,
                  */
 			rtp_packet.size = RTP_TCP_HEAD_SIZE + RTP_HEADER_SIZE +
 					  static_cast<uint16_t>(size_count);
-			rtp_packet.last = 1;
+			// RFC 6184 5.1: the marker bit terminates the ACCESS
+			// UNIT, not the NAL unit. Only set it when this packet
+			// carries the frame's final NAL.
+			rtp_packet.last = (end_index + 1 == nal.GetCount());
 			size_t skip = H264_NALU_HEADER_SIZE;
 			uint8_t maximum_ref_idc = 0;
 			auto all_frame_type = FrameType::NONE;
@@ -195,7 +198,8 @@ bool H264Source::HandleFrame(const MediaChannelId channelId,
 				rtp_packet.size = RTP_TCP_HEAD_SIZE +
 						  RTP_HEADER_SIZE +
 						  static_cast<uint16_t>(size);
-				rtp_packet.last = 1;
+				rtp_packet.last =
+					(nal_index == nal.GetCount());
 				rtp_packet.type = GetRtpFrameType(nal_unit);
 				if (!send_frame_callback_(channelId,
 							  rtp_packet))
@@ -262,7 +266,8 @@ bool H264Source::HandleFrame(const MediaChannelId channelId,
 
 				//Last
 				rtp_packet_data[1] |= 0x40;
-				rtp_packet.last = 1;
+				rtp_packet.last =
+					(nal_index == nal.GetCount());
 				const auto last_size = nal_unit->CopyBody(
 					rtp_packet_data +
 						H264_NALU_HEADER_SIZE + 1,
